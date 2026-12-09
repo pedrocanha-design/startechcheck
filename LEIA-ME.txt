@@ -3,3 +3,5 @@ Publique index.html, style.css e app.js na raiz de um repositório GitHub Pages.
 25 testes, resultados locais, retomada no mesmo navegador. Não envia dados ao servidor. Áudio fica em memória e não é enviado. GPS mostra apenas precisão. Não inclui QR, PDF, IMEI, modelo ou Olist. Testes assistidos exigem confirmação humana. Compatibilidade real com iOS/Android ainda precisa ser validada.
 
 Histórico: v0.1.0 — versão inicial.
+
+0.1.1 — 11 testes, identificação opcional por múltiplas imagens (OCR local com Tesseract.js carregado via CDN), resumo compacto e impressão A4 / salvar PDF pelo navegador. Compartilhamento textual. Sem integração Olist. Validar OCR, permissões e impressão em iOS/Android. Dados de identificação ficam no armazenamento local até nova testagem.
