@@ -27,10 +27,42 @@ if(type==='compass'){t.innerHTML='<div class="compass"><span>N</span><div id="ne
 function uiIcon(k){const paths={camera:'<rect x="3" y="6" width="18" height="15" rx="3"/><circle cx="12" cy="13" r="4"/><path d="M8 6l2-3h4l2 3"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',refresh:'<path d="M3 12a9 9 0 1 1 2.6 6.4M3 12V5m0 7h7"/>',file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8"/>',share:'<path d="M12 16V2m-5 5 5-5 5 5M5 11H3v11h18V11h-2"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/>',check:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',scan:'<path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M3 12h18"/>'};return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths[k]+'</svg>'}const fields={model:'Modelo',serial:'Número de série',imei1:'IMEI 1',imei2:'IMEI 2',storage:'Armazenamento',battery:'Saúde da bateria (%)'};
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function luhn(v){return /^\d{15}$/.test(v)&&[...v].reduce((s,c,i)=>{let n=+c;if(i%2){n*=2;if(n>9)n-=9}return s+n},0)%10===0}
-function parseOCR(text){const out={};const lines=text.split(/\r?\n/);const candidates={imei1:new Set(),imei2:new Set()};for(let i=0;i<lines.length;i++){const line=lines[i];const re=/\bIMEI\s*(?:[(:#-]\s*)?([12])(?=\s|[):#-]|$)\s*[):#-]*/gi;const matches=[...line.matchAll(re)];for(let j=0;j<matches.length;j++){const m=matches[j];let tail=line.slice(m.index+m[0].length,matches[j+1]?.index??line.length).trim();if(!tail&&i+1<lines.length)tail=lines[i+1].trim();const v=tail.replace(/[\s.-]/g,'');if(luhn(v))candidates['imei'+m[1]].add(v)} }if(candidates.imei2.size===1&&candidates.imei1.size===0){const plain=new Set();for(let i=0;i<lines.length;i++){const m=lines[i].match(/^\s*IMEI\s*(?::\s*)?((?:\d[\d\s.-]*)?)\s*$/i);if(!m)continue;const v=(m[1].trim()||lines[i+1]||'').replace(/[\s.-]/g,'');if(luhn(v)&&!candidates.imei2.has(v))plain.add(v)}if(plain.size===1)candidates.imei1.add([...plain][0])}for(const k of ['imei1','imei2'])if(candidates[k].size===1)out[k]=[...candidates[k]][0];if(out.imei1&&out.imei1===out.imei2){delete out.imei1;delete out.imei2}const patterns={model:/(?:Nome do Modelo|Model Name)\s*[:\n ]+([^\n]+)/i,storage:/(?:Capacidade|Capacity)\s*[:\n ]+([\d.,]+\s*(?:GB|TB))/i};for(const [k,p] of Object.entries(patterns)){const m=text.match(p);if(m)out[k]=m[1].trim()}const normalized=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'');const serialLines=normalized.split(/\r?\n/);for(let i=0;i<serialLines.length;i++){const m=serialLines[i].match(/(?:n[uú]mero\s+(?:de\s+)?s[eé]rie|n[º°o.]\s*(?:de\s+)?serie|serial\s*(?:number|no\.?))/i);if(!m)continue;const tail=serialLines[i].slice(m.index+m[0].length).replace(/^[\s:;|–—-]+/,'').trim();const candidate=(tail||serialLines[i+1]||'').trim().replace(/\s+/g,'').toUpperCase();if(/^[A-Z0-9]{8,16}$/.test(candidate)&&/[0-9]/.test(candidate)&&/[A-Z]/.test(candidate)){out.serial=candidate;break}}const b=text.match(/(?:Capacidade M[áa]xima|Maximum Capacity)\s*[:\n ]+(100|[0-9]{1,2})\s*%/i);if(b)out.battery=b[1];return out}
+function readOCRIdentity(text){
+ const lines=String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+ const candidates={imei1:new Set(),imei2:new Set(),serial:new Set()};
+ const imeiLabel=/\bIMEI(?:\s*[(:#-]?\s*([12])(?=\s|[):#-]|$))?(?![A-Z0-9])/gi;
+ const serialLabel=/(?:numero\s+(?:de\s+)?serie|n[º°o.]\s*(?:de\s+)?serie|serial\s*(?:number|no\.?))/i;
+ const clean=s=>s.replace(/^[\s:;|–—\-]+/,'').trim();
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i],matches=[...line.matchAll(imeiLabel)];
+  for(let j=0;j<matches.length;j++){
+   const m=matches[j],k=m[1]==='2'?'imei2':'imei1';
+   let tail=clean(line.slice(m.index+m[0].length,matches[j+1]?.index??line.length));
+   if(!tail&&j===matches.length-1)tail=clean(lines[i+1]||'');
+   if(!/^[\d\s.-]+$/.test(tail))continue;
+   const v=tail.replace(/[\s.-]/g,'');if(luhn(v))candidates[k].add(v);
+  }
+  const m=line.match(serialLabel);
+  if(m){const tail=clean(line.slice(m.index+m[0].length))||clean(lines[i+1]||'');const v=tail.replace(/\s+/g,'').toUpperCase();if(/^[A-Z0-9]{8,16}$/.test(v)&&/\d/.test(v)&&/[A-Z]/.test(v))candidates.serial.add(v)}
+ }
+ const out={};for(const [k,v] of Object.entries(candidates))if(v.size===1)out[k]=[...v][0];
+ if(out.imei1&&out.imei1===out.imei2){delete out.imei1;delete out.imei2}return out;
+}
+function ocrRows(data){
+ const words=(data.words||[]).filter(w=>w.text?.trim()&&w.bbox&&w.bbox.y1>w.bbox.y0).map(w=>({text:w.text.trim(),x:w.bbox.x0,y:(w.bbox.y0+w.bbox.y1)/2,h:w.bbox.y1-w.bbox.y0})).sort((a,b)=>a.y-b.y||a.x-b.x);
+ const rows=[];
+ for(const w of words){let row=rows.find(r=>Math.abs(r.y-w.y)<=Math.max(3,Math.min(r.h,w.h)*.45));if(!row){row={y:w.y,h:w.h,words:[]};rows.push(row)}row.words.push(w)}
+ return rows.sort((a,b)=>a.y-b.y).map(r=>r.words.sort((a,b)=>a.x-b.x).map(w=>w.text).join(' ')).join('\n');
+}
+function readOCRData(data){
+ const out=parseOCR(data.text||''),geo=readOCRIdentity(ocrRows(data));
+ for(const k of ['imei1','imei2','serial']){if(out[k]&&geo[k]&&out[k]!==geo[k])delete out[k];else if(!out[k]&&geo[k])out[k]=geo[k]}
+ if(out.imei1&&out.imei1===out.imei2){delete out.imei1;delete out.imei2}return out;
+}
+function parseOCR(text){const out=readOCRIdentity(text);const patterns={model:/(?:Nome do Modelo|Model Name)\s*[:\n ]+([^\n]+)/i,storage:/(?:Capacidade|Capacity)\s*[:\n ]+([\d.,]+\s*(?:GB|TB))/i};for(const [k,p] of Object.entries(patterns)){const m=text.match(p);if(m)out[k]=m[1].trim()}const b=text.match(/(?:Capacidade M[áa]xima|Maximum Capacity)\s*[:\n ]+(100|[0-9]{1,2})\s*%/i);if(b)out.battery=b[1];return out}
 
 async function recognizePrint(worker,file,valid){
- const first=await worker.recognize(file);const out=parseOCR(first.data.text);
+ const first=await worker.recognize(file);const out=readOCRData(first.data);
  if(!valid())return out;
  const normalized=first.data.text.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  const about=/nome do modelo|model name|numero de serie|serial number|capacidade|capacity|sobre/i.test(normalized);
@@ -41,7 +73,7 @@ async function recognizePrint(worker,file,valid){
  const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d',{willReadFrequently:true});
  const regions=[];if(sim&&(!out.imei1||!out.imei2))regions.push([0,0,1,1]);if(about&&!out.serial)regions.push([0,0,1,.65]);
  for(const [x,y,w,h] of regions){if(!valid())break;const scale=Math.min(2,2400/img.width);canvas.width=Math.round(img.width*w*scale);canvas.height=Math.round(img.height*h*scale);ctx.drawImage(img,img.width*x,img.height*y,img.width*w,img.height*h,0,0,canvas.width,canvas.height);const data=ctx.getImageData(0,0,canvas.width,canvas.height);for(let i=0;i<data.data.length;i+=4){const g=.299*data.data[i]+.587*data.data[i+1]+.114*data.data[i+2];const v=Math.max(0,Math.min(255,(g-155)*2.5+155));data.data[i]=data.data[i+1]=data.data[i+2]=v}ctx.putImageData(data,0,0);
- await worker.setParameters({tessedit_pageseg_mode:'6'});const r=await worker.recognize(canvas);if(!valid())break;const extra=parseOCR(r.data.text);for(const k of ['imei1','imei2','serial'])if(!out[k]&&extra[k])out[k]=extra[k];
+ await worker.setParameters({tessedit_pageseg_mode:'6'});const r=await worker.recognize(canvas);if(!valid())break;const extra=readOCRData(r.data);for(const k of ['imei1','imei2','serial'])if(!out[k]&&extra[k])out[k]=extra[k];
  }
  }finally{URL.revokeObjectURL(url);await worker.setParameters({tessedit_pageseg_mode:'3'})}
  if(out.imei1&&out.imei1===out.imei2){delete out.imei1;delete out.imei2}return out
