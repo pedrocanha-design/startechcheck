@@ -25,3 +25,25 @@ main{min-height:100dvh;display:flex;flex-direction:column;padding-top:max(18px,e
 
 /* v0.1.19 */
 .hero .summary-symbol{display:flex;align-items:center;justify-content:center;line-height:1}.summary-symbol svg{width:52px;height:52px;display:block}.summary-symbol.ok{color:#79d8aa}.summary-symbol.fail{color:#f48c8c}.summary-symbol.incomplete{color:#e5b66c}.report-section[open]>summary{padding-bottom:16px;border-bottom:1px solid #333;margin-bottom:16px}.report-section[open]>.resultgrid{margin-top:0;gap:8px}.report-section[open]>summary+p{margin-top:0}
+
+/* v2.0.0 — identification presentation only */
+#manual .prints-help{border:0;padding:0;margin:8px 0 12px}
+#manual .prints-help>summary{justify-content:center;gap:8px;font-size:13px;font-weight:400;color:#aaa;padding:8px 0;margin:0;border:0}
+#manual .prints-help>summary:after{margin-left:2px;width:6px;height:6px;transform:rotate(45deg)}
+#manual .prints-help[open]>summary:after{transform:rotate(225deg)}
+#manual .prints-help>div{background:#202020;border:1px solid #383838;border-radius:10px;padding:0 12px;margin-top:5px}
+#manual .prints-help p{font-size:13px;margin:0;padding:10px 0;line-height:1.5}
+#manual .prints-help p+p{border-top:1px solid #333}
+#manual .prints-help strong{color:#eee;font-weight:500}
+#manual .prints-help small{font-size:12px}
+#attachedprints{display:grid;gap:7px}
+.print-card{display:flex;align-items:center;gap:10px;padding:8px;background:#202020;border:1px solid #353535;border-radius:10px;min-width:0}
+.print-thumb{width:32px;height:44px;object-fit:contain;border-radius:5px;flex:none}
+.print-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.print-name{color:#eee;font-size:13px;overflow-wrap:anywhere}
+.print-status{font-size:11px;color:#79d8aa}
+button.quiet.print-remove{flex:0 0 36px;width:36px;height:36px;min-height:36px;padding:0;font-size:18px;color:#aaa;background:#303030;border:0;border-radius:8px;line-height:1}
+#manual #fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+#manual #fields label{min-width:0;font-size:13px;padding:8px 0}
+#manual #fields .field{min-width:0;font-size:16px;padding:10px 7px}
+#manual #fields input[data-field^="imei"]{font-size:13px;font-variant-numeric:tabular-nums}
